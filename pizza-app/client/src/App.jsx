@@ -21,8 +21,8 @@ const demoMenu = [
 ];
 
 const demoOptions = {
-  bases: [['Classic Hand-Stretched',450,'hand-stretched.jfif'],['Crispy Thin Crust',500,'crispy-thin-crust.jpg'],['Whole Wheat',550,'whole-wheat.jfif'],['Cheese Burst',650,'cheese-burst.jfif']],
-  sauces: [['San Marzano Tomato',120,'san-marzano-sauce.jfif'],['Spicy Arrabbiata',140,'arrabbiata-sauce.jpg'],['Creamy Garlic',160,'garlic-pizza-sauce.jpg'],['Smoky BBQ',160,'smoky-bbq-sauce.jpg']],
+  bases: [['Classic Hand-Stretched',450,'hand-stretched.jfif'],['Crispy Thin Crust',500,'crispy-thin-crust.jpg'],['Whole Wheat',550,'whole-wheat.jfif'],['Cheese Burst',650,'cheese-burst.jfif'],['Multigrain Crust',600,'whole-wheat.jfif']],
+  sauces: [['San Marzano Tomato',120,'san-marzano-sauce.jfif'],['Spicy Arrabbiata',140,'arrabbiata-sauce.jpg'],['Creamy Garlic',160,'garlic-pizza-sauce.jpg'],['Smoky BBQ',160,'smoky-bbq-sauce.jpg'],['Basil Pesto',170,'basil-sauce.jpg']],
   cheeses: [['Fresh Mozzarella',250,'fresh-mozzarella.jfif'],['Aged Cheddar',280,'aged-cheddar.jfif'],['Four-Cheese Blend',350,'four-cheese-blend.jfif'],['Vegan Cheese',300,'vegan-cheese.jpg']],
   vegetables: [['Fresh Basil',60,'basil-sauce.jpg'],['Roasted Mushrooms',100,'roasted-mushrooms.jfif'],['Sweet Capsicum',80,'sweet-capsicum.jpg'],['Black Olives',90,'black-olives.jfif'],['Red Onion',60,'red-onions.jpg'],['Sweet Corn',80,'sweet-corn.webp'],['Jalapeños',80,'jalapinos.webp'],['Pineapple',90,'pineapples.jfif']]
 };
@@ -30,7 +30,7 @@ const imageFor = name => {
   const entry = Object.values(demoOptions).flat().find(([label]) => label === name);
   return entry ? `/images/${entry[2]}` : '';
 };
-const isDemo = () => localStorage.getItem('demoMode') === 'true';
+const isDemo = () => false;
 const getDemoOrders = () => { try { return JSON.parse(localStorage.getItem('demoOrders') || '[]'); } catch { return []; } };
 const orderName = item => [item.names?.base, ...(item.names?.sauces || (item.names?.sauce ? [item.names.sauce] : [])), ...(item.names?.cheeses || (item.names?.cheese ? [item.names.cheese] : [])), ...(item.names?.vegetables || [])].filter(Boolean).join(' · ');
 const money = value => `Rs. ${Number(value || 0).toLocaleString('en-PK')}`;
@@ -149,11 +149,9 @@ function Menu() {
 
 function Auth({ admin = false }) {
   const location=useLocation();const [signup,setSignup] = useState(location.pathname==='/register'); const [email,setEmail] = useState(''); const [password,setPassword] = useState(''); const [name,setName] = useState(''); const [busy,setBusy] = useState(false);
-  const { login, demoAccounts } = useAuth(); const navigate = useNavigate();
+  const { login } = useAuth(); const navigate = useNavigate();
   async function submit(event) { event.preventDefault(); setBusy(true); try { if (signup) { await api.post('/auth/register',{name,email,password}); toast.success('Check your email for a verification link.'); setSignup(false); } else { const account = await login(email,password,admin); navigate(account.role === 'admin' ? '/admin' : '/'); } } catch (error) { toast.error(error.response?.data?.message || error.message || 'Could not continue. Please try again.'); } finally { setBusy(false); } }
-  const demos = demoAccounts.filter(account => !admin || account.user.role === 'admin');
   return <main className="auth-page"><div className="auth-photo"><img src="https://images.unsplash.com/photo-1579751626657-72bc17010498?auto=format&fit=crop&w=1200&q=88" alt="Fresh pizza from the Crust & Co. oven"/><div className="auth-photo-label">GOOD DOUGH TAKES TIME</div></div><form className="auth-form" onSubmit={submit}><p className="eyebrow">{admin ? 'CRUST & CO. — BRAND PORTAL' : 'WELCOME TO CRUST & CO.'}</p><h1>{admin ? 'Kitchen sign in' : signup ? 'Create your account' : 'Come on in.'}</h1><p className="auth-description">{admin ? 'Manage incoming orders and kitchen stock.' : signup ? 'Create an account to build a pizza and follow your order.' : 'Sign in to find your next favourite pizza.'}</p>{signup && <label>Your name<input required autoComplete="name" value={name} onChange={event=>setName(event.target.value)} placeholder="Your name"/></label>}<label>Email address<input type="email" required autoComplete="email" value={email} onChange={event=>setEmail(event.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength="8" autoComplete={signup?'new-password':'current-password'} value={password} onChange={event=>setPassword(event.target.value)} placeholder="At least 8 characters"/></label><button className="button button-primary button-wide" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'} <span aria-hidden="true">→</span></button>
-    {!signup && <div className="demo-box"><p>DEMO ACCESS · THIS BROWSER</p>{demos.map(account=><button type="button" key={account.email} className="demo-access" onClick={()=>{setEmail(account.email);setPassword(account.password);}}><span>{account.label}</span><small>{account.email}<br/>{account.password}</small></button>)}<small>Demo orders are stored locally in this browser.</small></div>}
     <div className="auth-links">{!admin && <button type="button" className="text-button" onClick={()=>setSignup(value=>!value)}>{signup ? 'Already registered? Sign in' : 'New here? Create an account'}</button>}{!signup && !admin && <Link to="/forgot-password">Forgot password?</Link>}<Link to={admin?'/login':'/admin/login'}>{admin?'Customer sign in':'Brand portal sign in →'}</Link></div>
   </form></main>;
 }
@@ -188,12 +186,112 @@ function Cart() {
 }
 
 function Checkout() {
-  const [cart]=useState(getCart); const [profile,setProfile]=useState(null); const [quote,setQuote]=useState(null); const [quoteError,setQuoteError]=useState('');const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const navigate=useNavigate();const {user}=useAuth();const demo=isDemo();
-  useEffect(()=>{if(demo)return;api.get('/account/profile').then(({data})=>setProfile(data)).catch(()=>setProfile({}));},[]);
-  useEffect(()=>{let active=true;if(!cart.length)return()=>{active=false;};if(demo){setQuote(cart.reduce((sum,item)=>sum+localLinePrice(item)*item.quantity,0));return()=>{active=false;};}api.post('/orders/summary',{items:cart.map(cartPayload)}).then(({data})=>{if(active)setQuote(data.totalAmount);}).catch(e=>{if(active)setQuoteError(e.response?.data?.message||'The kitchen could not confirm your bag.');});return()=>{active=false;};},[]);
-  async function submit(event){event.preventDefault();if(!cart.length){navigate('/cart');return;}setBusy(true);setError('');const form=new FormData(event.currentTarget),delivery={recipient:form.get('recipient'),phone:form.get('phone'),line1:form.get('line1'),line2:form.get('line2'),city:form.get('city'),instructions:form.get('instructions')};try{if(demo){const orders=getDemoOrders(),items=cart.map(item=>({names:item.kind==='custom'?{base:item.base?.name,sauces:(item.sauces||[]).map(x=>x.name),cheeses:(item.cheeses||[]).map(x=>x.name),vegetables:(item.vegetables||[]).map(x=>x.name)}:{base:item.name,sauces:[],cheeses:[],vegetables:[]},quantity:item.quantity,price:localLinePrice(item)})),totalAmount=items.reduce((sum,item)=>sum+item.price*item.quantity,0);orders.unshift({_id:`DEMO-${Date.now()}`,user:{name:user?.name,email:user?.email},userEmail:user?.email,items,totalAmount,delivery,status:'Awaiting Confirmation',payment:{method:'cash_on_delivery',status:'cod_pending'},createdAt:new Date().toISOString()});localStorage.setItem('demoOrders',JSON.stringify(orders));}else{await api.post('/orders/checkout',{items:cart.map(cartPayload),delivery});if(form.get('saveAddress')==='on'){await api.put('/account/addresses',{address:{...delivery,label:'Home'}}).catch(()=>{});}}setCart([]);toast.success('Your order is with the kitchen for confirmation.');navigate('/orders');}catch(e){setError(e.response?.data?.message||'We could not place your order. Please check the details and try again.');}finally{setBusy(false);}}
-  const address=profile?.addresses?.find(item=>item.isDefault)||profile?.addresses?.[0]||{};
-  return <main className="page checkout-page"><div className="page-intro"><p className="eyebrow">THE LAST LITTLE STEP</p><h1>Delivery <em>details.</em></h1><p>Your order is paid in cash when it reaches your door.</p></div>{!cart.length?<div className="empty-state"><h2>Your bag is empty.</h2><Link className="button button-primary" to="/menu">Explore the menu →</Link></div>:<div className="checkout-layout"><form key={profile?'profile-loaded':'profile-loading'} className="checkout-form" onSubmit={submit}><h2>Where should we bring it?</h2><label>Recipient name<input name="recipient" defaultValue={address.recipient||user?.name||''} required autoComplete="name"/></label><label>Phone number<input name="phone" type="tel" defaultValue={address.phone||profile?.phone||''} required autoComplete="tel"/></label><label>Street address<input name="line1" defaultValue={address.line1||''} required autoComplete="address-line1"/></label><label>Apartment, floor or area <small>Optional</small><input name="line2" defaultValue={address.line2||''} autoComplete="address-line2"/></label><label>City<input name="city" defaultValue={address.city||'Karachi'} required autoComplete="address-level2"/></label><label>Delivery notes <small>Optional</small><textarea name="instructions" defaultValue={address.instructions||''} rows="3" placeholder="Landmark, gate code or delivery preference"/></label>{!demo&&<label className="checkbox-label"><input name="saveAddress" type="checkbox"/>Save this address to my account</label>}<div className="payment-choice"><strong>Cash on delivery</strong><span>Pay in cash when your order arrives.</span></div>{quoteError&&<p className="inline-error" role="alert">{quoteError}<button type="button" className="text-button" onClick={()=>window.location.reload()}>Retry price check</button></p>}{error&&<p className="inline-error" role="alert">{error}</p>}<button className="button button-primary button-wide" disabled={busy||quote===null||Boolean(quoteError)}>{busy?'Sending your order…':quote===null?'Checking order total…':`Place order · ${money(quote)}`}</button></form><aside className="cart-total checkout-summary"><p className="eyebrow">YOUR BAG</p>{cart.map(item=><div key={item.key}><span>{item.quantity} × {item.name}</span><strong>{money(item.price*item.quantity)}</strong></div>)}<div className="checkout-grand-total"><span>Order total</span><strong>{quote===null?'Checking…':money(quote)}</strong></div><p className="payment-note">Cash on delivery · Final stock is confirmed by the kitchen.</p><Link className="quiet-link" to="/cart">Edit your bag</Link></aside></div>}</main>;
+  const [cart] = useState(getCart);
+  const [profile, setProfile] = useState(null);
+  const [quote, setQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash_on_delivery');
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const demo = isDemo();
+
+  useEffect(() => {
+    if (demo) return;
+    api.get('/account/profile').then(({ data }) => setProfile(data)).catch(() => setProfile({}));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!cart.length) return () => { active = false; };
+    if (demo) {
+      setQuote(cart.reduce((sum, item) => sum + localLinePrice(item) * item.quantity, 0));
+      return () => { active = false; };
+    }
+    api.post('/orders/summary', { items: cart.map(cartPayload) })
+      .then(({ data }) => { if (active) setQuote(data.totalAmount); })
+      .catch(e => { if (active) setQuoteError(e.response?.data?.message || 'The kitchen could not confirm your bag.'); });
+    return () => { active = false; };
+  }, []);
+
+  async function loadRazorpay() {
+    if (window.Razorpay) return true;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Razorpay checkout could not load. Check your connection and try again.'));
+      document.body.appendChild(script);
+    });
+    return Boolean(window.Razorpay);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!cart.length) { navigate('/cart'); return; }
+    setBusy(true);
+    setError('');
+    const form = new FormData(event.currentTarget);
+    const delivery = Object.fromEntries(['recipient', 'phone', 'line1', 'line2', 'city', 'instructions'].map(key => [key, form.get(key)]));
+    const rememberAddress = form.get('saveAddress') === 'on';
+    const payload = { items: cart.map(cartPayload), delivery };
+
+    try {
+      if (demo) {
+        if (paymentMethod !== 'cash_on_delivery') throw new Error('Online payment is not enabled for demo accounts.');
+        const orders = getDemoOrders();
+        const items = cart.map(item => ({ names: item.kind === 'custom' ? { base: item.base?.name, sauces: (item.sauces || []).map(x => x.name), cheeses: (item.cheeses || []).map(x => x.name), vegetables: (item.vegetables || []).map(x => x.name) } : { base: item.name, sauces: [], cheeses: [], vegetables: [] }, quantity: item.quantity, price: localLinePrice(item) }));
+        const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        orders.unshift({ _id: `DEMO-${Date.now()}`, user: { name: user?.name, email: user?.email }, userEmail: user?.email, items, totalAmount, delivery, status: 'Awaiting Confirmation', payment: { method: 'cash_on_delivery', status: 'cod_pending' }, createdAt: new Date().toISOString() });
+        localStorage.setItem('demoOrders', JSON.stringify(orders));
+      } else if (paymentMethod === 'cash_on_delivery') {
+        await api.post('/orders/checkout', payload);
+      } else {
+        const ready = await loadRazorpay();
+        if (!ready) throw new Error('Razorpay checkout could not load.');
+        const { data: paymentOrder } = await api.post('/orders/razorpay/create', payload);
+        const checkout = new window.Razorpay({
+          key: paymentOrder.keyId,
+          amount: paymentOrder.amount,
+          currency: paymentOrder.currency,
+          name: 'Crust & Co.',
+          description: 'Fresh pizza, made to order',
+          order_id: paymentOrder.razorpayOrderId,
+          prefill: { name: delivery.recipient, email: user?.email, contact: delivery.phone },
+          theme: { color: '#C87560' },
+          handler: async response => {
+            try {
+              await api.post('/orders/verify-payment', response);
+              if (rememberAddress) await api.put('/account/addresses', { address: { ...delivery, label: 'Home' } }).catch(() => {});
+              setCart([]);
+              toast.success('Payment verified and order confirmed.');
+              navigate('/orders');
+            } catch (verificationError) {
+              setError(verificationError.response?.data?.message || 'Payment was received but order verification needs attention. Contact the pizzeria with your payment reference.');
+            } finally { setBusy(false); }
+          },
+          modal: { ondismiss: () => { setBusy(false); setError('Payment was cancelled. Your order was not confirmed.'); } }
+        });
+        checkout.on('payment.failed', response => {
+          setBusy(false);
+          setError(response.error?.description || 'Payment failed. Your order was not confirmed.');
+        });
+        checkout.open();
+        return;
+      }
+
+      if (rememberAddress && !demo) await api.put('/account/addresses', { address: { ...delivery, label: 'Home' } }).catch(() => {});
+      setCart([]);
+      toast.success('Your order is with the kitchen for confirmation.');
+      navigate('/orders');
+    } catch (e) {
+      setError(e.response?.data?.message || e.message || 'We could not place your order. Please check the details and try again.');
+    } finally { setBusy(false); }
+  }
+
+  const address = profile?.addresses?.find(item => item.isDefault) || profile?.addresses?.[0] || {};
+  return <main className="page checkout-page"><div className="page-intro"><p className="eyebrow">THE LAST LITTLE STEP</p><h1>Delivery <em>details.</em></h1><p>Choose how you’d like to pay for your fresh order.</p></div>{!cart.length ? <div className="empty-state"><h2>Your bag is empty.</h2><Link className="button button-primary" to="/menu">Explore the menu →</Link></div> : <div className="checkout-layout"><form key={profile ? 'profile-loaded' : 'profile-loading'} className="checkout-form" onSubmit={submit}><h2>Where should we bring it?</h2><label>Recipient name<input name="recipient" defaultValue={address.recipient || user?.name || ''} required autoComplete="name"/></label><label>Phone number<input name="phone" type="tel" defaultValue={address.phone || profile?.phone || ''} required autoComplete="tel"/></label><label>Street address<input name="line1" defaultValue={address.line1 || ''} required autoComplete="address-line1"/></label><label>Apartment, floor or area <small>Optional</small><input name="line2" defaultValue={address.line2 || ''} autoComplete="address-line2"/></label><label>City<input name="city" defaultValue={address.city || 'Karachi'} required autoComplete="address-level2"/></label><label>Delivery notes <small>Optional</small><textarea name="instructions" defaultValue={address.instructions || ''} rows="3" placeholder="Landmark, gate code or delivery preference"/></label>{!demo && <label className="checkbox-label"><input name="saveAddress" type="checkbox"/>Save this address to my account</label>}<fieldset className="payment-methods"><legend>Payment method</legend><label className="payment-choice"><input type="radio" name="paymentMethod" value="cash_on_delivery" checked={paymentMethod === 'cash_on_delivery'} onChange={() => setPaymentMethod('cash_on_delivery')}/><span><strong>Cash on delivery</strong><small>Pay in cash when your order arrives.</small></span></label><label className="payment-choice"><input type="radio" name="paymentMethod" value="razorpay" checked={paymentMethod === 'razorpay'} onChange={() => setPaymentMethod('razorpay')} disabled={demo}/><span><strong>Pay online with Razorpay</strong><small>{demo ? 'Available on a configured store account.' : 'Secure checkout · test mode keys required.'}</small></span></label></fieldset>{quoteError && <p className="inline-error" role="alert">{quoteError}<button type="button" className="text-button" onClick={() => window.location.reload()}>Retry price check</button></p>}{error && <p className="inline-error" role="alert">{error}</p>}<button className="button button-primary button-wide" disabled={busy || quote === null || Boolean(quoteError)}>{busy ? 'Processing…' : quote === null ? 'Checking order total…' : `${paymentMethod === 'razorpay' ? 'Continue to secure payment' : 'Place cash-on-delivery order'} · ${money(quote)}`}</button></form><aside className="cart-total checkout-summary"><p className="eyebrow">YOUR BAG</p>{cart.map(item => <div key={item.key}><span>{item.quantity} × {item.name}</span><strong>{money(item.price * item.quantity)}</strong></div>)}<div className="checkout-grand-total"><span>Order total</span><strong>{quote === null ? 'Checking…' : money(quote)}</strong></div><p className="payment-note">Final price and stock are confirmed by the kitchen.</p><Link className="quiet-link" to="/cart">Edit your bag</Link></aside></div>}</main>;
 }
 
 function Account() {
@@ -211,9 +309,9 @@ function Summary() {
   const choices=[pizza.base,...(pizza.sauces||[]),...(pizza.cheeses||[]),...(pizza.vegetables||[])].filter(Boolean);
   const localTotal=(799+choices.reduce((sum,item)=>sum+Number(item.price||0),0))*quantity;
   useEffect(()=>{if(!pizza.base||!pizza.cheeses?.length)return;let active=true;setPricingError('');if(demo){setTotal(localTotal);return()=>{active=false;};}const item=pizza.menuPizzaId?{pizzaId:pizza.menuPizzaId,quantity}:{base:pizza.base._id,sauces:(pizza.sauces||[]).map(option=>option._id),cheeses:pizza.cheeses.map(option=>option._id),vegetables:(pizza.vegetables||[]).map(option=>option._id),quantity};api.post('/orders/summary',{items:[item]}).then(response=>{if(active)setTotal(response.data.totalAmount);}).catch(error=>{if(active){setPricingError(error.response?.data?.message||'The kitchen could not confirm the price. Please try again.');setTotal(null);}});return()=>{active=false;};},[quantity,priceAttempt]);
-  async function place(){setLoading(true);try{if(!pizza.base||!pizza.cheeses?.length){toast.error('Please choose a base and at least one cheese.');navigate('/build');return;}if(demo){const orders=getDemoOrders();const order={_id:`DEMO-${Date.now()}`,user:{name:user?.name,email:user?.email},userEmail:user?.email,items:[{names:{base:pizza.base.name,sauces:(pizza.sauces||[]).map(item=>item.name),cheeses:pizza.cheeses.map(item=>item.name),vegetables:(pizza.vegetables||[]).map(item=>item.name)},quantity,price:localTotal/quantity}],totalAmount:localTotal,status:'Awaiting Confirmation',payment:{method:'cash_on_delivery',status:'cod_pending'},createdAt:new Date().toISOString()};orders.unshift(order);localStorage.setItem('demoOrders',JSON.stringify(orders));toast.success('Order sent to the brand for confirmation.');navigate('/orders');return;}const item=pizza.menuPizzaId?{pizzaId:pizza.menuPizzaId,quantity}:{base:pizza.base._id,sauces:(pizza.sauces||[]).map(option=>option._id),cheeses:pizza.cheeses.map(option=>option._id),vegetables:(pizza.vegetables||[]).map(option=>option._id),quantity};const response=await api.post('/orders/checkout',{items:[item]});toast.success(`Order ${response.data.orderId?.slice(-6)||''} sent for confirmation.`);navigate('/orders');}catch(error){toast.error(error.response?.data?.message||'Could not place the order. Please try again.');}finally{setLoading(false);}}
+  async function place(){setLoading(true);try{if(!pizza.base||!pizza.cheeses?.length){toast.error('Please choose a base and at least one cheese.');navigate('/build');return;}const line=pizza.menuPizzaId?{key:`menu-${pizza.menuPizzaId}-${Date.now()}`,kind:'menu',pizzaId:pizza.menuPizzaId,name:pizza.name||'Menu pizza',description:pizza.description||'',image:pizza.image||'',price:Number(pizza.price)||0,quantity}:{key:`custom-${Date.now()}`,kind:'custom',name:'Custom pizza',description:choices.map(item=>item.name).join(' · '),image:'https://images.unsplash.com/photo-1579751626657-72bc17010498?auto=format&fit=crop&w=1000&q=85',base:pizza.base,sauces:pizza.sauces||[],cheeses:pizza.cheeses||[],vegetables:pizza.vegetables||[],quantity};setCart([...getCart(),line]);toast.success('Added to your bag. Choose delivery and payment at checkout.');navigate('/checkout');}catch(error){toast.error(error.message||'Could not continue to checkout.');}finally{setLoading(false);}}
   if(!pizza.base)return <main className="page"><p className="eyebrow">YOUR ORDER</p><h1>Nothing in the <em>oven yet.</em></h1><p>Build a pizza or choose one from the menu to continue.</p><Link className="button button-primary" to="/build">Build a pizza →</Link></main>;
-  return <main className="page summary-page"><div className="page-intro"><p className="eyebrow">ONE LAST LOOK</p><h1>Your <em>creation.</em></h1><p>We prepare every pizza after your order is confirmed.</p></div><div className="summary-layout"><div className="summary-image"><img src="https://images.unsplash.com/photo-1579751626657-72bc17010498?auto=format&fit=crop&w=1300&q=88" alt="Fresh artisan pizza ready to bake"/><span>MADE FRESH TO ORDER</span></div><section className="summary-panel"><p className="eyebrow">PIZZA DETAILS</p><h2>Made your way</h2><div className="summary-items">{choices.map(item=><div key={item._id||item.name}><span>{item.name}</span><span>{money(item.price)}</span></div>)}</div><div className="summary-quantity"><span>Quantity</span><div><button aria-label="Remove one pizza" onClick={()=>setQuantity(value=>{const next=Math.max(1,value-1);sessionStorage.setItem('pizza',JSON.stringify({...pizza,quantity:next}));return next;})}>−</button><strong>{quantity}</strong><button aria-label="Add one pizza" onClick={()=>setQuantity(value=>{const next=Math.min(20,value+1);sessionStorage.setItem('pizza',JSON.stringify({...pizza,quantity:next}));return next;})}>+</button></div></div><div className="summary-total"><span>{demo?'Total estimate':'Order total'}</span><strong>{total===null?'—':money(total)}</strong></div>{pricingError&&<div className="inline-error" role="alert">{pricingError}<button className="text-button" onClick={()=>{setTotal(null);setPricingError('');setPriceAttempt(value=>value+1);}}>Retry price check</button></div>}<button className="button button-primary button-wide" disabled={loading||total===null||Boolean(pricingError)} onClick={place}>{loading?'Sending order…':'Place cash-on-delivery order'} <span aria-hidden="true">→</span></button><p className="payment-note">Cash on delivery · The brand will confirm your order</p></section></div></main>;
+  return <main className="page summary-page"><div className="page-intro"><p className="eyebrow">ONE LAST LOOK</p><h1>Your <em>creation.</em></h1><p>We prepare every pizza after your order is confirmed.</p></div><div className="summary-layout"><div className="summary-image"><img src="https://images.unsplash.com/photo-1579751626657-72bc17010498?auto=format&fit=crop&w=1300&q=88" alt="Fresh artisan pizza ready to bake"/><span>MADE FRESH TO ORDER</span></div><section className="summary-panel"><p className="eyebrow">PIZZA DETAILS</p><h2>Made your way</h2><div className="summary-items">{choices.map(item=><div key={item._id||item.name}><span>{item.name}</span><span>{money(item.price)}</span></div>)}</div><div className="summary-quantity"><span>Quantity</span><div><button aria-label="Remove one pizza" onClick={()=>setQuantity(value=>{const next=Math.max(1,value-1);sessionStorage.setItem('pizza',JSON.stringify({...pizza,quantity:next}));return next;})}>−</button><strong>{quantity}</strong><button aria-label="Add one pizza" onClick={()=>setQuantity(value=>{const next=Math.min(20,value+1);sessionStorage.setItem('pizza',JSON.stringify({...pizza,quantity:next}));return next;})}>+</button></div></div><div className="summary-total"><span>{demo?'Total estimate':'Order total'}</span><strong>{total===null?'—':money(total)}</strong></div>{pricingError&&<div className="inline-error" role="alert">{pricingError}<button className="text-button" onClick={()=>{setTotal(null);setPricingError('');setPriceAttempt(value=>value+1);}}>Retry price check</button></div>}<button className="button button-primary button-wide" disabled={loading||total===null||Boolean(pricingError)} onClick={place}>{loading?'Preparing checkout…':'Continue to checkout'} <span aria-hidden="true">→</span></button><p className="payment-note">Review your delivery and choose cash on delivery or secure online payment.</p></section></div></main>;
 }
 
 const statusSteps=[['Awaiting Confirmation','Pending'],['Order Received','Confirmed'],['In Kitchen','Preparing'],['Sent to Delivery','Out for delivery'],['Delivered','Delivered']];
@@ -270,5 +368,5 @@ function ForgotPassword(){const[done,setDone]=useState(false);const[error,setErr
 function VerifyEmail(){const{token}=useParams();const[message,setMessage]=useState('Checking your email link…');useEffect(()=>{api.get(`/auth/verify-email/${token}`).then(response=>setMessage(response.data.message)).catch(error=>setMessage(error.response?.data?.message||'This link could not be verified.'));},[token]);return <main className="page narrow-page"><p className="eyebrow">ACCOUNT VERIFICATION</p><h1>Email <em>check.</em></h1><p>{message}</p><Link className="button button-primary" to="/login">Continue to sign in →</Link></main>;}
 function ResetPassword(){const{token}=useParams();const[message,setMessage]=useState('');const[error,setError]=useState('');async function submit(event){event.preventDefault();try{const data=new FormData(event.currentTarget);const response=await api.post(`/auth/reset-password/${token}`,{password:data.get('password')});setMessage(response.data.message);setError('');}catch(e){setError(e.response?.data?.message||'Unable to reset password.');}}return <main className="page narrow-page"><p className="eyebrow">ACCOUNT HELP</p><h1>Choose a new <em>password.</em></h1><form className="simple-form" onSubmit={submit}><label>New password<input type="password" name="password" minLength="8" required autoComplete="new-password"/></label><button className="button button-primary">Update password →</button>{message&&<p>{message}</p>}{error&&<p role="alert" className="inline-error">{error}</p>}</form></main>;}
 
-function AppRoutes(){const{user}=useAuth();const customer=user?.role==='customer'||user?.role==='user';return <Shell><Routes><Route path="/" element={!user?<Auth/>:user.role==='admin'?<Navigate to="/admin" replace/>:<Home/>}/><Route path="/menu" element={!user?<Auth/>:user.role==='admin'?<Navigate to="/admin" replace/>:<Menu/>}/><Route path="/build" element={customer?<Builder/>:<Auth/>}/><Route path="/summary" element={customer?<Summary/>:<Auth/>}/><Route path="/cart" element={customer?<Cart/>:<Auth/>}/><Route path="/checkout" element={customer?<Checkout/>:<Auth/>}/><Route path="/account" element={customer?<Account/>:<Auth/>}/><Route path="/login" element={<Auth/>}/><Route path="/register" element={<Auth/>}/><Route path="/verify-email/:token" element={<VerifyEmail/>}/><Route path="/reset-password/:token" element={<ResetPassword/>}/><Route path="/admin/login" element={<Auth admin/>}/><Route path="/admin" element={user?.role==='admin'?<Admin/>:<Auth admin/>}/><Route path="/orders" element={customer?<Orders/>:<Auth/>}/><Route path="/forgot-password" element={<ForgotPassword/>}/><Route path="*" element={<Navigate to={user?.role==='admin'?'/admin':user?'/':'/login'} replace/>}/></Routes></Shell>;}
+function AppRoutes(){const{user,ready}=useAuth();const customer=user?.role==='customer'||user?.role==='user';if(!ready)return <main className="page"><div className="notice" role="status">Checking your account…</div></main>;return <Shell><Routes><Route path="/" element={!user?<Auth/>:user.role==='admin'?<Navigate to="/admin" replace/>:<Home/>}/><Route path="/menu" element={!user?<Auth/>:user.role==='admin'?<Navigate to="/admin" replace/>:<Menu/>}/><Route path="/build" element={customer?<Builder/>:<Auth/>}/><Route path="/summary" element={customer?<Summary/>:<Auth/>}/><Route path="/cart" element={customer?<Cart/>:<Auth/>}/><Route path="/checkout" element={customer?<Checkout/>:<Auth/>}/><Route path="/account" element={customer?<Account/>:<Auth/>}/><Route path="/login" element={<Auth/>}/><Route path="/register" element={<Auth/>}/><Route path="/verify-email/:token" element={<VerifyEmail/>}/><Route path="/reset-password/:token" element={<ResetPassword/>}/><Route path="/admin/login" element={<Auth admin/>}/><Route path="/admin" element={user?.role==='admin'?<Admin/>:<Auth admin/>}/><Route path="/orders" element={customer?<Orders/>:<Auth/>}/><Route path="/forgot-password" element={<ForgotPassword/>}/><Route path="*" element={<Navigate to={user?.role==='admin'?'/admin':user?'/':'/login'} replace/>}/></Routes></Shell>;}
 export default function App(){return <AuthProvider><Toaster position="top-center" toastOptions={{style:{background:'#29241f',color:'#fffaf2'}}}/><AppRoutes/></AuthProvider>;}

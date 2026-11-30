@@ -27,9 +27,9 @@ const[step,S]=useState(0),[opts,O]=useState(null),[choices,C]=useState({sauces:[
 const keys=['bases','sauces','cheeses','vegetables'],titles=['Pick your base','Choose your sauces','Choose your cheeses','Top it your way'];
 const stepPhotos=['https://images.unsplash.com/photo-1716237388463-14fdbfc0ca5e?auto=format&fit=crop&w=900&q=85','https://images.unsplash.com/photo-1472476443507-c7a5948772fc?auto=format&fit=crop&w=900&q=85','https://images.unsplash.com/photo-1768140210087-4059e0b9efc7?auto=format&fit=crop&w=900&q=85','https://images.unsplash.com/photo-1786175199123-96c7f19fe5de?auto=format&fit=crop&w=900&q=85'];
 const ingredientPhotos={
-'Classic Hand-Stretched':'/images/hand-stretched.jfif','Crispy Thin Crust':'/images/crispy-thin-crust.jpg','Whole Wheat':'photo-1571407970349-bc81e7e96d47','Cheese Burst':'photo-1593560708920-61dd98c46a4e',
-'San Marzano Tomato':'photo-1472476443507-c7a5948772fc','Spicy Arrabbiata':'photo-1786175199123-96c7f19fe5de','Creamy Garlic':'photo-1537734796389-e1fc293cf856','Smoky BBQ':'photo-1703575571941-339c861b7cf9',
-'Fresh Mozzarella':'photo-1768140210087-4059e0b9efc7','Aged Cheddar':'photo-1579751626657-72bc17010498','Four-Cheese Blend':'/images/four-cheese-blend.jfif','Vegan Cheese':'/images/vegan-cheese.jpg',
+'Classic Hand-Stretched':'/images/hand-stretched.jfif','Crispy Thin Crust':'/images/crispy-thin-crust.jpg','Whole Wheat':'/images/whole-wheat.jfif','Cheese Burst':'/images/cheese-burst.jfif',
+'San Marzano Tomato':'/images/san-marzano-sauce.jfif','Spicy Arrabbiata':'/images/arrabbiata-sauce.jpg','Creamy Garlic':'/images/garlic-pizza-sauce.jpg','Smoky BBQ':'/images/smoky-bbq-sauce.jpg',
+'Fresh Mozzarella':'/images/fresh-mozzarella.jfif','Aged Cheddar':'/images/aged-cheddar.jfif','Four-Cheese Blend':'/images/four-cheese-blend.jfif','Vegan Cheese':'/images/vegan-cheese.jpg',
 'Roasted Mushrooms':'/images/roasted-mushrooms.jfif','Sweet Capsicum':'/images/sweet-capsicum.jpg','Black Olives':'/images/black-olives.jfif','Red Onion':'/images/red-onions.jpg','Sweet Corn':'/images/sweet-corn.webp','Jalapeños':'/images/jalapinos.webp','Pineapple':'/images/pineapples.jfif','Fresh Basil':'/images/basil-sauce.jpg'};
 function ingredientPhoto(item,step){const id=ingredientPhotos[item.name];return id?(id.startsWith('/images/')?id:`https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=85`):item.image||stepPhotos[step]}
 useEffect(()=>{api.get('/options').then(r=>O(r.data)).catch(()=>O({
